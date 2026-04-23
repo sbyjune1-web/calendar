@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>일정 관리</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 0; }
+    header { background:#333; color:#fff; padding:10px; text-align:center; }
+    .container { padding: 15px; }
+    .top-bar { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+    .view-toggle button { margin-right:5px; }
+    .calendar { display:grid; grid-template-columns: repeat(7,1fr); gap:5px; }
+    .weekday { text-align:center; font-weight:bold; }
+    .day { border:1px solid #ccc; padding:5px; min-height:80px; cursor:pointer; }
+    .holiday { background:#ffe0e0; }
+    .today { border:2px solid blue; }
+    .event { font-size:12px; background:#e0f0ff; margin-top:3px; padding:2px; }
+    .date-num { font-weight:bold; }
+    .nav button { margin:0 5px; }
+  </style>
+</head>
+<body>
+<header>
+  <h2>일정 관리 앱</h2>
+</header>
+<div class="container">
+
+  <div class="top-bar">
+    <div class="nav">
+      <button onclick="move(-1)">◀</button>
+      <span id="current"></span>
+      <button onclick="move(1)">▶</button>
+    </div>
+    <div class="view-toggle">
+      <button onclick="setView('month')">월</button>
+      <button onclick="setView('week')">주</button>
+      <button onclick="setView('day')">일</button>
+    </div>
+  </div>
+
+  <div id="calendar" class="calendar"></div>
+
+  <h3>일정 추가</h3>
+  <input type="date" id="startDate" />
+  <input type="date" id="endDate" />
+  <input type="text" id="text" placeholder="내용" />
+  <button onclick="addEvent()">추가</button>
+
+  <h3>휴일 추가</h3>
+  <input type="date" id="holidayDate" />
+  <button onclick="addHoliday()">휴일 추가</button>
+</div>
+
+<script>
+let view = 'month';
+let today = new Date();
+
+let events = JSON.parse(localStorage.getItem('events')||'[]');
+let holidays = JSON.parse(localStorage.getItem('holidays')||'[]');
+
+const weekdays = ['일','월','화','수','목','금','토'];
+
+function save(){
+  localStorage.setItem('events', JSON.stringify(events));
+  localStorage.setItem('holidays', JSON.stringify(holidays));
+}
+
+function setView(v){ view=v; render(); }
+
+function move(dir){
+  if(view==='month') today.setMonth(today.getMonth()+dir);
+  if(view==='week') today.setDate(today.getDate()+7*dir);
+  if(view==='day') today.setDate(today.getDate()+dir);
+  render();
+}
+
+function formatDate(d){
+  return d.toISOString().slice(0,10);
+}
+
+function render(){
+  const cal = document.getElementById('calendar');
+  cal.innerHTML='';
+
+  // 요일 표시
+  if(view!=='day'){
+    weekdays.forEach(w=>{
+      const wd = document.createElement('div');
+      wd.className='weekday';
+      wd.innerText=w;
+      cal.appendChild(wd);
+    });
+  }
+
+  let start = new Date(today);
+
+  if(view==='month'){
+    start.setDate(1);
+    start.setDate(start.getDate()-start.getDay());
+  }
+
+  if(view==='week'){
+    start.setDate(today.getDate()-today.getDay());
+  }
+
+  let days = view==='day'?1:(view==='week'?7:42);
+
+  document.getElementById('current').innerText = `${today.getMonth()+1}월`;
+
+  for(let i=0;i<days;i++){
+    let d = new Date(start);
+    d.setDate(start.getDate()+i);
+
+    const fullDate = formatDate(d);
+
+    const div = document.createElement('div');
+    div.className='day';
+
+    const dateEl = document.createElement('div');
+    dateEl.className='date-num';
+    dateEl.innerText = d.getDate();
+    div.appendChild(dateEl);
+
+    if(d.toDateString()=== new Date().toDateString()) div.classList.add('today');
+
+    if(holidays.includes(fullDate)) div.classList.add('holiday');
+
+    events.forEach(e=>{
+      if(fullDate>=e.start && fullDate<=e.end && !e.done){
+        const ev = document.createElement('div');
+        ev.className='event';
+        ev.innerText = e.text;
+        ev.onclick = ()=>{ e.done=true; save(); render(); }
+        div.appendChild(ev);
+      }
+    });
+
+    cal.appendChild(div);
+  }
+}
+
+function addEvent(){
+  const s = document.getElementById('startDate').value;
+  const e = document.getElementById('endDate').value || s;
+  const t = document.getElementById('text').value;
+  if(!s||!t) return alert('입력 필요');
+  events.push({start:s,end:e,text:t,done:false});
+  save(); render();
+}
+
+function addHoliday(){
+  const d = document.getElementById('holidayDate').value;
+  if(!d) return;
+  holidays.push(d);
+  save(); render();
+}
+
+render();
+</script>
+</body>
+</html>
